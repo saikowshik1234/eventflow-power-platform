@@ -1,0 +1,659 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "EventFlow",
+    "description": "Event, registration, check-in and volunteer-shift management API.",
+    "version": "1.0.0"
+  },
+  "host": "YOUR-API-HOST.example.com",
+  "basePath": "/",
+  "schemes": [
+    "https"
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "securityDefinitions": {
+    "apiKey": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-API-Key"
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "paths": {
+    "/api/events": {
+      "get": {
+        "operationId": "ListEvents",
+        "summary": "List events",
+        "description": "OData-style query: $filter, $orderby, $top, $skip.",
+        "parameters": [
+          {
+            "name": "$filter",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Filter",
+            "description": "e.g. status eq 'published' and start_time ge '2027-01-01T00:00:00'"
+          },
+          {
+            "name": "$orderby",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Order by"
+          },
+          {
+            "name": "$top",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "x-ms-summary": "Max rows",
+            "default": 50
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/EventList"
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "CreateEvent",
+        "summary": "Create an event (draft)",
+        "description": "Creates a draft event. Capacity cannot exceed the venue capacity.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/EventRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/Event"
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/status": {
+      "post": {
+        "operationId": "ChangeEventStatus",
+        "summary": "Change event status",
+        "description": "draft -> pending_approval -> published -> completed or cancelled. Venue clashes are rejected when submitting for approval.",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Event ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/StatusRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/StatusResult"
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/summary": {
+      "get": {
+        "operationId": "GetEventSummary",
+        "summary": "Get event summary",
+        "description": "Seats, waitlist, check-ins, attendance rate and average rating.",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Event ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/EventSummary"
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/register": {
+      "post": {
+        "operationId": "RegisterAttendee",
+        "summary": "Register an attendee",
+        "description": "Confirms while seats remain, otherwise adds to the waitlist.",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Event ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RegisterRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/RegisterResult"
+            }
+          }
+        }
+      }
+    },
+    "/api/registrations/{registration_id}/cancel": {
+      "post": {
+        "operationId": "CancelRegistration",
+        "summary": "Cancel a registration",
+        "description": "Frees the seat and promotes the earliest waitlisted attendee (returned in 'promoted').",
+        "parameters": [
+          {
+            "name": "registration_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Registration ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/CancelResult"
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/checkin": {
+      "post": {
+        "operationId": "CheckInAttendee",
+        "summary": "Check in an attendee",
+        "description": "Checks in by scanned member code.",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Event ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CheckInRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/CheckInResult"
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/shifts": {
+      "get": {
+        "operationId": "ListShifts",
+        "summary": "List volunteer shifts",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Event ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/ShiftList"
+            }
+          }
+        }
+      }
+    },
+    "/api/shifts/{shift_id}/signup": {
+      "post": {
+        "operationId": "SignUpForShift",
+        "summary": "Sign up for a shift",
+        "description": "Rejects full or overlapping shifts.",
+        "parameters": [
+          {
+            "name": "shift_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Shift ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SignupRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/SignupResult"
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/feedback": {
+      "post": {
+        "operationId": "SubmitFeedback",
+        "summary": "Submit event feedback",
+        "description": "Only checked-in attendees may rate (1-5), once.",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "x-ms-summary": "Event ID"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FeedbackRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/FeedbackResult"
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "Event": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "venue_id": {
+          "type": "string"
+        },
+        "start_time": {
+          "type": "string"
+        },
+        "end_time": {
+          "type": "string"
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "organizer": {
+          "type": "string"
+        }
+      }
+    },
+    "EventList": {
+      "type": "object",
+      "properties": {
+        "@odata.count": {
+          "type": "integer",
+          "x-ms-summary": "Total count"
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Event"
+          }
+        }
+      }
+    },
+    "EventRequest": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "venue_id": {
+          "type": "string"
+        },
+        "start_time": {
+          "type": "string",
+          "x-ms-summary": "Start (ISO 8601)"
+        },
+        "end_time": {
+          "type": "string",
+          "x-ms-summary": "End (ISO 8601)"
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "organizer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "venue_id",
+        "start_time",
+        "end_time",
+        "capacity",
+        "organizer"
+      ]
+    },
+    "StatusRequest": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "pending_approval",
+            "published",
+            "completed",
+            "cancelled"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "StatusResult": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "EventSummary": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "confirmed": {
+          "type": "integer"
+        },
+        "waitlisted": {
+          "type": "integer"
+        },
+        "cancelled": {
+          "type": "integer"
+        },
+        "checked_in": {
+          "type": "integer"
+        },
+        "seats_left": {
+          "type": "integer"
+        },
+        "attendance_rate_pct": {
+          "type": "number"
+        },
+        "feedback_count": {
+          "type": "integer"
+        },
+        "average_rating": {
+          "type": "number"
+        }
+      }
+    },
+    "RegisterRequest": {
+      "type": "object",
+      "properties": {
+        "attendee_id": {
+          "type": "integer",
+          "x-ms-summary": "Attendee ID"
+        }
+      },
+      "required": [
+        "attendee_id"
+      ]
+    },
+    "RegisterResult": {
+      "type": "object",
+      "properties": {
+        "registration_id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "waitlist_position": {
+          "type": "integer"
+        }
+      }
+    },
+    "CancelResult": {
+      "type": "object",
+      "properties": {
+        "registration_id": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "promoted": {
+          "type": "object",
+          "properties": {
+            "registration_id": {
+              "type": "integer"
+            },
+            "attendee_id": {
+              "type": "integer"
+            },
+            "full_name": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "CheckInRequest": {
+      "type": "object",
+      "properties": {
+        "member_code": {
+          "type": "string",
+          "x-ms-summary": "Member code"
+        }
+      },
+      "required": [
+        "member_code"
+      ]
+    },
+    "CheckInResult": {
+      "type": "object",
+      "properties": {
+        "attendee_id": {
+          "type": "integer"
+        },
+        "full_name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "checked_in_total": {
+          "type": "integer"
+        }
+      }
+    },
+    "Shift": {
+      "type": "object",
+      "properties": {
+        "shift_id": {
+          "type": "integer"
+        },
+        "event_id": {
+          "type": "integer"
+        },
+        "role": {
+          "type": "string"
+        },
+        "start_time": {
+          "type": "string"
+        },
+        "end_time": {
+          "type": "string"
+        },
+        "slots_needed": {
+          "type": "integer"
+        },
+        "slots_left": {
+          "type": "integer"
+        }
+      }
+    },
+    "ShiftList": {
+      "type": "object",
+      "properties": {
+        "@odata.count": {
+          "type": "integer"
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Shift"
+          }
+        }
+      }
+    },
+    "SignupRequest": {
+      "type": "object",
+      "properties": {
+        "attendee_id": {
+          "type": "integer",
+          "x-ms-summary": "Volunteer (attendee) ID"
+        }
+      },
+      "required": [
+        "attendee_id"
+      ]
+    },
+    "SignupResult": {
+      "type": "object",
+      "properties": {
+        "shift_id": {
+          "type": "integer"
+        },
+        "attendee_id": {
+          "type": "integer"
+        },
+        "slots_left": {
+          "type": "integer"
+        }
+      }
+    },
+    "FeedbackRequest": {
+      "type": "object",
+      "properties": {
+        "attendee_id": {
+          "type": "integer"
+        },
+        "rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attendee_id",
+        "rating"
+      ]
+    },
+    "FeedbackResult": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "integer"
+        },
+        "attendee_id": {
+          "type": "integer"
+        },
+        "rating": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}
